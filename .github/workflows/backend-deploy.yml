@@ -113,6 +113,9 @@ jobs:
             npx prisma generate
             npx prisma db push --accept-data-loss
 
-            pm2 startOrReload ecosystem.config.js --env production
+            # --update-env is required: without it pm2 reloads the app with the
+            # environment captured at first start, so edits to
+            # /etc/inverter/backend_prod.env are silently ignored on deploy.
+            pm2 startOrReload ecosystem.config.js --env production --update-env
             pm2 save
           EOF
