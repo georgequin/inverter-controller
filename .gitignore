@@ -23,6 +23,7 @@ inverter_monitor/*.iml
 
 # --- Arduino / inverter_esp ---
 inverter_esp/build/
+inverter_esp/secrets.h
 *.hex
 *.bin.orig
 

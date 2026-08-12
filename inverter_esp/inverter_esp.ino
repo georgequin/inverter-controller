@@ -48,6 +48,7 @@
 #include <WiFiClientSecureBearSSL.h>
 #include <WiFiManager.h>
 #include <ArduinoJson.h>
+#include "secrets.h"  // defines SECRET_DEVICE_TOKEN — copy from secrets.h.example, gitignored
 
 // ================= USER CONFIG =====================================
 // Name/password of the setup AP the device opens when it needs (re)config.
@@ -58,10 +59,9 @@ const char* WIFI_PORTAL_PASSWORD = "solar1234";
 // Base URL of the backend inverter API (NO trailing slash).
 const char* API_BASE      = "https://inverter.echobitsone.com/api/inverter";
 // Must match the backend's DEVICE_TOKEN (sent as the x-device-token header).
-// Get the real value from /etc/inverter/backend_prod.env on the server —
-// it is NOT committed to the repo. Do not leave this placeholder in a
-// deployed device; requests will 401 until it's set.
-const char* DEVICE_TOKEN  = "YOUR_DEVICE_TOKEN";
+// Real value lives in secrets.h, which is gitignored — this repo is public,
+// so the token never gets committed. See secrets.h.example for the format.
+const char* DEVICE_TOKEN  = SECRET_DEVICE_TOKEN;
 
 const unsigned long POLL_INTERVAL_MS = 10000;   // post every 10 s
 const long          INVERTER_BAUD    = 2400;    // PI30 default
