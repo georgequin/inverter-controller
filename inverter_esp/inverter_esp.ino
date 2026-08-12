@@ -29,18 +29,31 @@
  *
  * LIBRARIES REQUIRED (Library Manager):
  *   - ArduinoJson  (by Benoit Blanchon)   v6.x or v7.x
+ *   - WiFiManager  (by tzapu)             v2.x
  *   ESP8266 core (esp8266 by ESP8266 Community) provides the rest.
+ *
+ * WIFI SETUP: credentials are NOT hardcoded. On first boot (or whenever
+ * it can't reach the last saved network) the device opens its own AP -
+ * see WIFI_PORTAL_NAME/PASSWORD below. Connect a phone to that AP, a
+ * captive portal pops up, pick the real WiFi network and enter its
+ * password there. WiFiManager saves it to flash and reconnects. Moving
+ * the device to a new network later just means powering it up out of
+ * range of the old one - it'll fail to reconnect and reopen the portal
+ * automatically, no reflashing needed.
  * ------------------------------------------------------------------
  */
 
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
 #include <WiFiClientSecureBearSSL.h>
+#include <WiFiManager.h>
 #include <ArduinoJson.h>
 
 // ================= USER CONFIG =====================================
-const char* WIFI_SSID     = "YOUR_WIFI_SSID";
-const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
+// Name/password of the setup AP the device opens when it needs (re)config.
+// WPA2 requires 8+ chars for WIFI_PORTAL_PASSWORD.
+const char* WIFI_PORTAL_NAME     = "InverterSetup";
+const char* WIFI_PORTAL_PASSWORD = "solar1234";
 
 // Base URL of the backend inverter API (NO trailing slash).
 const char* API_BASE      = "https://inverter.echobitsone.com/api/inverter";
@@ -70,6 +83,8 @@ unsigned long lastPoll = 0;
 // actual auth boundary, not the TLS cert. Reused across calls instead of
 // constructed per-request to avoid repeated ~30KB BearSSL allocations.
 BearSSL::WiFiClientSecure secureClient;
+
+WiFiManager wifiManager;
 
 // ------------------------------------------------------------------
 // Voltronic / Axpert CRC-16 (XMODEM, poly 0x1021) with reserved-byte
@@ -400,19 +415,17 @@ bool runNextCommand() {
 // ------------------------------------------------------------------
 void connectWiFi() {
   if (WiFi.status() == WL_CONNECTED) return;
-  LOG(F("WiFi connecting to ")); LOGLN(WIFI_SSID);
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  LOGLN(F("WiFi: connecting (or opening setup portal if needed)..."));
 
-  unsigned long start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 20000) {
-    delay(500);
-    LOG('.');
-  }
-  if (WiFi.status() == WL_CONNECTED) {
-    LOG(F("\nWiFi OK, IP=")); LOGLN(WiFi.localIP());
+  // Give the portal 3 min per attempt, then return control to loop() so
+  // sensor polling isn't blocked forever if no one shows up to configure it.
+  wifiManager.setConfigPortalTimeout(180);
+  bool ok = wifiManager.autoConnect(WIFI_PORTAL_NAME, WIFI_PORTAL_PASSWORD);
+
+  if (ok) {
+    LOG(F("WiFi OK, IP=")); LOGLN(WiFi.localIP());
   } else {
-    LOGLN(F("\nWiFi connect timeout (will retry)"));
+    LOGLN(F("WiFi connect/portal timed out (will retry next cycle)"));
   }
 }
 
@@ -425,7 +438,9 @@ void setup() {
   delay(200);
 
   LOGLN(F("\n=== Inverter Monitor ESP8266 boot ==="));
-  WiFi.persistent(false);
+  // WiFiManager needs saved credentials to persist across reboots (unlike
+  // the old hardcoded-creds setup, which turned persistence off to avoid
+  // flash wear from rewriting the same values every boot).
   WiFi.setAutoReconnect(true);
   connectWiFi();
   secureClient.setInsecure();  // no CA store/RTC on this board to validate the chain
