@@ -1,0 +1,33 @@
+# --- Node / inverter-backend ---
+node_modules/
+dist/
+.env
+.env.local
+*.log
+npm-debug.log*
+
+# --- Flutter / inverter_monitor ---
+inverter_monitor/.dart_tool/
+inverter_monitor/.flutter-plugins
+inverter_monitor/.flutter-plugins-dependencies
+inverter_monitor/.packages
+inverter_monitor/.pub-cache/
+inverter_monitor/.pub/
+inverter_monitor/build/
+inverter_monitor/android/.gradle/
+inverter_monitor/android/local.properties
+inverter_monitor/ios/Flutter/Flutter.framework
+inverter_monitor/ios/Flutter/Flutter.podspec
+inverter_monitor/ios/Pods/
+inverter_monitor/*.iml
+
+# --- Arduino / inverter_esp ---
+inverter_esp/build/
+*.hex
+*.bin.orig
+
+# --- Editor / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

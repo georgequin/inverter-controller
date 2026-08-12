@@ -1,0 +1,75 @@
+// Prisma schema for the inverter monitor backend.
+// Run:  npx prisma migrate dev --name init   (first time)
+//       npx prisma generate
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// A single live-status snapshot from the inverter (QPIGS + QMOD).
+model InverterReading {
+  id                      Int      @id @default(autoincrement())
+  timestamp               DateTime @default(now())
+
+  gridVoltage             Float?
+  gridFrequency           Float?
+  outputVoltage           Float?
+  outputFrequency         Float?
+  outputApparentPower     Int?
+  outputActivePower       Int?
+  outputLoadPercent       Float?
+  busVoltage              Int?
+  batteryVoltage          Float?
+  batteryChargingCurrent  Int?
+  batteryCapacity         Int?
+  inverterHeatSinkTemp    Int?
+  pvInputCurrent          Float?
+  pvInputVoltage          Float?
+  pvInputPower            Float?
+  batteryDischargeCurrent Int?
+  deviceStatus            String?
+  mode                    String?
+  modeName                String?
+  rawResponse             String?
+
+  @@index([timestamp])
+}
+
+enum CommandStatus {
+  PENDING // created by the app, waiting for the device to pull it
+  SENT    // handed to the device, awaiting inverter ACK/NAK
+  ACK     // inverter accepted the command
+  NAK     // inverter rejected the command
+  FAILED  // device could not deliver it (timeout / CRC)
+  EXPIRED // device never pulled it within COMMAND_TTL
+}
+
+// A control/settings command destined for the inverter.
+// The app enqueues it; the ESP8266 pulls, wraps with CRC, and reports back.
+model InverterCommand {
+  id          Int           @id @default(autoincrement())
+  // Human label, e.g. "set-output-priority" or "raw"
+  type        String
+  // The exact PI30 ASCII command the device must send, e.g. "POP02".
+  // CRC is added on the device, not stored here.
+  rawCommand  String
+  // Optional structured params the app supplied (for audit/readability).
+  params      Json?
+
+  status      CommandStatus @default(PENDING)
+  // Inverter reply payload once executed (e.g. "ACK" / "NAK" / data).
+  response    String?
+  // Who/what created it (from auth context or a client-supplied label).
+  createdBy   String?
+
+  createdAt   DateTime      @default(now())
+  sentAt      DateTime?
+  completedAt DateTime?
+
+  @@index([status, createdAt])
+}

@@ -1,0 +1,118 @@
+name: Deploy Inverter Backend PROD (Express + Prisma)
+
+on:
+  push:
+    branches:
+      - prod
+    paths:
+      - "inverter-backend/**"
+      - ".github/workflows/backend-deploy.yml"
+  workflow_dispatch: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: inverter-backend
+
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_PATH: "/var/www/inverter_backend"
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: inverter-backend/package-lock.json
+
+      # ----------------------------
+      # BUILD
+      # ----------------------------
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        env:
+          DATABASE_URL: postgresql://dummy:dummy@localhost:1234/dummy
+        run: npx prisma generate
+
+      - name: Build TypeScript
+        run: npm run build
+
+      - name: Verify build output
+        run: |
+          echo "=== DIST CONTENT ==="
+          ls -la dist || echo "NO DIST DIRECTORY"
+
+      # ----------------------------
+      # SSH SETUP
+      # ----------------------------
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf "%s\n" "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+
+          cat > ~/.ssh/config <<EOF
+          Host vps
+            HostName $VPS_HOST
+            User $VPS_USER
+            IdentityFile ~/.ssh/id_ed25519
+            IdentitiesOnly yes
+            StrictHostKeyChecking accept-new
+            ConnectTimeout 15
+          EOF
+          chmod 600 ~/.ssh/config
+
+          echo "Host present? [${VPS_HOST:+yes}]   User present? [${VPS_USER:+yes}]   Key present? [$([ -s ~/.ssh/id_ed25519 ] && echo yes)]"
+          echo "Resolving DNS for VPS_HOST..."
+          getent hosts "$VPS_HOST" || echo "::warning::DNS resolution FAILED for VPS_HOST"
+          echo "Testing TCP reachability on :22..."
+          if timeout 10 bash -c "cat < /dev/null > /dev/tcp/$VPS_HOST/22" 2>/dev/null; then
+            echo "Port 22 reachable."
+          else
+            echo "::error::Port 22 NOT reachable — host down, firewall blocking GitHub runner IPs, wrong VPS_HOST, or non-22 SSH port."
+            exit 1
+          fi
+
+          ssh vps 'echo "SSH OK on $(hostname)"'
+
+      # ----------------------------
+      # SYNC FILES
+      # ----------------------------
+      - name: Ensure app directory exists
+        run: ssh vps "mkdir -p $VPS_PATH"
+
+      - name: Deploy files
+        run: |
+          rsync -az --delete -e ssh \
+            --exclude=node_modules \
+            --exclude=ecosystem.config.js \
+            ./dist ./prisma ./package*.json \
+            vps:$VPS_PATH
+
+      # ----------------------------
+      # SERVER COMMANDS
+      # ----------------------------
+      - name: Restart backend
+        run: |
+          ssh vps bash <<'EOF'
+            set -e
+            cd /var/www/inverter_backend
+
+            set -a
+            source /etc/inverter/backend_prod.env
+            set +a
+
+            npm install --omit=dev
+            npx prisma generate
+            npx prisma db push --accept-data-loss
+
+            pm2 startOrReload ecosystem.config.js --env production
+            pm2 save
+          EOF
