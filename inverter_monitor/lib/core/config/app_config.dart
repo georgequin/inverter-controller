@@ -3,10 +3,10 @@
 class AppConfig {
   AppConfig._();
 
-  /// Default backend base URL.
-  /// - Android emulator reaches the host machine at 10.0.2.2
-  /// - On a real device, use your VPS URL, e.g. https://inverter.example.com
-  static const String defaultBaseUrl = 'http://10.0.2.2:3000';
+  /// Default backend base URL. Override in Settings (persisted via
+  /// SharedPreferences) if pointing at a local dev server instead -
+  /// e.g. http://10.0.2.2:3000 for the Android emulator.
+  static const String defaultBaseUrl = 'https://inverter.echobitsone.com';
 
   /// Must match the backend's API_KEY (sent as x-api-key).
   static const String defaultApiKey = '';

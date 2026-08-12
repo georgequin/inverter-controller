@@ -35,17 +35,19 @@
 
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
-#include <WiFiClient.h>
+#include <WiFiClientSecureBearSSL.h>
 #include <ArduinoJson.h>
 
 // ================= USER CONFIG =====================================
 const char* WIFI_SSID     = "YOUR_WIFI_SSID";
 const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 
-// Base URL of the backend inverter API (NO trailing slash), e.g.
-//   http://192.168.1.50:3000/api/inverter   or   https://inv.example.com/api/inverter
-const char* API_BASE      = "http://YOUR_SERVER_IP:3000/api/inverter";
-// Must match the backend DEVICE_TOKEN (sent as the x-device-token header).
+// Base URL of the backend inverter API (NO trailing slash).
+const char* API_BASE      = "https://inverter.echobitsone.com/api/inverter";
+// Must match the backend's DEVICE_TOKEN (sent as the x-device-token header).
+// Get the real value from /etc/inverter/backend_prod.env on the server —
+// it is NOT committed to the repo. Do not leave this placeholder in a
+// deployed device; requests will 401 until it's set.
 const char* DEVICE_TOKEN  = "YOUR_DEVICE_TOKEN";
 
 const unsigned long POLL_INTERVAL_MS = 10000;   // post every 10 s
@@ -61,6 +63,13 @@ static const size_t RESP_MAX = 256;
 char respBuf[RESP_MAX];
 
 unsigned long lastPoll = 0;
+
+// Shared TLS client for HTTPS calls to API_BASE. setInsecure() skips
+// certificate validation (no CA store / clock on this board to verify
+// the Let's Encrypt chain) - acceptable here since DEVICE_TOKEN is the
+// actual auth boundary, not the TLS cert. Reused across calls instead of
+// constructed per-request to avoid repeated ~30KB BearSSL allocations.
+BearSSL::WiFiClientSecure secureClient;
 
 // ------------------------------------------------------------------
 // Voltronic / Axpert CRC-16 (XMODEM, poly 0x1021) with reserved-byte
@@ -290,10 +299,9 @@ bool buildReadingJson(String& out) {
 int postReading(const String& body) {
   if (WiFi.status() != WL_CONNECTED) return -1;
 
-  WiFiClient client;
   HTTPClient http;
   String url = String(API_BASE) + "/data";
-  if (!http.begin(client, url)) {
+  if (!http.begin(secureClient, url)) {
     LOGLN(F("HTTP begin failed"));
     return -1;
   }
@@ -323,10 +331,9 @@ int postReading(const String& body) {
 void reportResult(long id, const char* status, const char* response) {
   if (WiFi.status() != WL_CONNECTED) return;
 
-  WiFiClient client;
   HTTPClient http;
   String url = String(API_BASE) + "/commands/" + String(id) + "/result";
-  if (!http.begin(client, url)) return;
+  if (!http.begin(secureClient, url)) return;
   http.addHeader("Content-Type", "application/json");
   http.addHeader("x-device-token", DEVICE_TOKEN);
 
@@ -349,10 +356,9 @@ void reportResult(long id, const char* status, const char* response) {
 bool runNextCommand() {
   if (WiFi.status() != WL_CONNECTED) return false;
 
-  WiFiClient client;
   HTTPClient http;
   String url = String(API_BASE) + "/commands/next";
-  if (!http.begin(client, url)) return false;
+  if (!http.begin(secureClient, url)) return false;
   http.addHeader("x-device-token", DEVICE_TOKEN);
 
   int code = http.GET();
@@ -422,6 +428,7 @@ void setup() {
   WiFi.persistent(false);
   WiFi.setAutoReconnect(true);
   connectWiFi();
+  secureClient.setInsecure();  // no CA store/RTC on this board to validate the chain
   lastPoll = millis() - POLL_INTERVAL_MS;   // poll immediately
 }
 
