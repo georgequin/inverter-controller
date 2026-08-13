@@ -442,6 +442,10 @@ void setup() {
   // the old hardcoded-creds setup, which turned persistence off to avoid
   // flash wear from rewriting the same values every boot).
   WiFi.setAutoReconnect(true);
+  // CRITICAL: Serial (UART0) is the inverter link. WiFiManager prints its
+  // debug to Serial by default, which would spray garbage onto the inverter
+  // line at 2400 baud. Silence it so the RS232 channel stays clean.
+  wifiManager.setDebugOutput(false);
   connectWiFi();
   secureClient.setInsecure();  // no CA store/RTC on this board to validate the chain
   lastPoll = millis() - POLL_INTERVAL_MS;   // poll immediately
