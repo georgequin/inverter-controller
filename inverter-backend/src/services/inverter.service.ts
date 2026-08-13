@@ -10,7 +10,7 @@ const READING_FIELDS = [
   'busVoltage', 'batteryVoltage', 'batteryChargingCurrent',
   'batteryCapacity', 'inverterHeatSinkTemp', 'pvInputCurrent',
   'pvInputVoltage', 'pvInputPower', 'batteryDischargeCurrent',
-  'deviceStatus', 'mode', 'modeName', 'rawResponse',
+  'deviceStatus', 'mode', 'modeName', 'rawResponse', 'linkOk',
 ] as const;
 
 function pickReading(body: ReadingBody): Record<string, unknown> {

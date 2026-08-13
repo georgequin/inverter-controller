@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/config/config_service.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/api_error.dart';
 import '../../../../core/network/ws_client.dart';
 
 part 'settings_state.dart';
@@ -48,7 +49,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       ));
       await loadCommandHistory();
     } catch (e) {
-      emit(state.copyWith(sending: false, message: 'Command failed: $e'));
+      emit(state.copyWith(sending: false, message: friendlyError(e)));
     }
   }
 }

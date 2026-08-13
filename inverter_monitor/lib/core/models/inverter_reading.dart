@@ -36,6 +36,7 @@ class InverterReading extends Equatable {
     this.deviceStatus,
     this.mode,
     this.modeName,
+    this.linkOk = true,
   });
 
   final int? id;
@@ -59,9 +60,24 @@ class InverterReading extends Equatable {
   final String? deviceStatus;
   final String? mode;
   final String? modeName;
+  // False when the device was up and posting but couldn't read the
+  // inverter over RS232 (QPIGS timeout/CRC failure). All the reading
+  // fields above are null in that case.
+  final bool linkOk;
 
   /// True when the grid appears connected (input voltage present).
-  bool get gridConnected => (gridVoltage ?? 0) > 50;
+  bool get gridConnected => linkOk && (gridVoltage ?? 0) > 50;
+
+  /// True when a battery reading is present (voltage above noise floor).
+  bool get batteryConnected => linkOk && (batteryVoltage ?? 0) > 5;
+
+  /// True when solar is actively producing right now. A reading of 0 here
+  /// doesn't prove no panel is wired - it's the same signal as "no sun
+  /// right now" - so this answers "producing," not "physically present."
+  bool get pvProducing => linkOk && (pvInputPower ?? 0) > 0;
+
+  /// How long ago this reading was posted, or null if there's no timestamp.
+  Duration? ageFrom(DateTime now) => timestamp == null ? null : now.difference(timestamp!);
 
   factory InverterReading.fromJson(Map<String, dynamic> j) {
     return InverterReading(
@@ -86,6 +102,7 @@ class InverterReading extends Equatable {
       deviceStatus: j['deviceStatus']?.toString(),
       mode: j['mode']?.toString(),
       modeName: j['modeName']?.toString(),
+      linkOk: j['linkOk'] is bool ? j['linkOk'] as bool : true,
     );
   }
 
@@ -95,6 +112,6 @@ class InverterReading extends Equatable {
         outputApparentPower, outputActivePower, outputLoadPercent, busVoltage,
         batteryVoltage, batteryChargingCurrent, batteryCapacity, inverterHeatSinkTemp,
         pvInputCurrent, pvInputVoltage, pvInputPower, batteryDischargeCurrent,
-        deviceStatus, mode, modeName,
+        deviceStatus, mode, modeName, linkOk,
       ];
 }

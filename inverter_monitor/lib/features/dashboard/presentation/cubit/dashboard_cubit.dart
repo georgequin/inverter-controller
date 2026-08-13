@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/models/inverter_reading.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/api_error.dart';
 import '../../../../core/network/ws_client.dart';
 
 part 'dashboard_state.dart';
@@ -33,7 +34,7 @@ class DashboardCubit extends Cubit<DashboardState> {
         emit(state.copyWith(reading: latest, lastUpdated: DateTime.now()));
       }
     } catch (e) {
-      emit(state.copyWith(error: 'Could not reach server: $e'));
+      emit(state.copyWith(error: friendlyError(e)));
     }
   }
 
@@ -42,7 +43,7 @@ class DashboardCubit extends Cubit<DashboardState> {
       final latest = await _api.getLatest();
       emit(state.copyWith(reading: latest, lastUpdated: DateTime.now(), clearError: true));
     } catch (e) {
-      emit(state.copyWith(error: 'Refresh failed: $e'));
+      emit(state.copyWith(error: friendlyError(e)));
     }
   }
 

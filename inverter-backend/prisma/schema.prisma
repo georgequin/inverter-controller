@@ -36,6 +36,9 @@ model InverterReading {
   mode                    String?
   modeName                String?
   rawResponse             String?
+  // False when the device is up and posting but couldn't read the inverter
+  // over RS232 (QPIGS timeout/CRC failure) - all fields above are null then.
+  linkOk                  Boolean  @default(true)
 
   @@index([timestamp])
 }

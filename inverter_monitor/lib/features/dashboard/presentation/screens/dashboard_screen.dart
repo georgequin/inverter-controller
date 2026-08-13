@@ -9,6 +9,7 @@ import '../../../../core/network/ws_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../cubit/dashboard_cubit.dart';
 import '../widgets/metric_card.dart';
+import '../widgets/system_status_panel.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -51,11 +52,10 @@ class _DashboardView extends StatelessWidget {
                 if (state.error != null) _ErrorBanner(message: state.error!),
                 _StatusLine(state: state),
                 const SizedBox(height: 8),
+                SystemStatusPanel(reading: r),
+                const SizedBox(height: 10),
                 if (r == null)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 80),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
+                  const _NoDataYet()
                 else
                   GridView.count(
                     crossAxisCount: 2,
@@ -152,6 +152,36 @@ class _StatusLine extends StatelessWidget {
         ? 'Waiting for data...'
         : 'Last updated ${DateFormat.Hms().format(t)}';
     return Text(label, style: Theme.of(context).textTheme.bodySmall);
+  }
+}
+
+class _NoDataYet extends StatelessWidget {
+  const _NoDataYet();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 40),
+      child: Column(
+        children: [
+          Icon(Icons.satellite_alt_outlined, size: 40, color: Colors.black26),
+          const SizedBox(height: 12),
+          Text('No reading yet', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              'The backend hasn\'t heard from the device. Check it\'s powered, '
+              'joined to WiFi (or still sitting in the InverterSetup portal), '
+              'and that the API key above is set correctly.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: Colors.black54),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

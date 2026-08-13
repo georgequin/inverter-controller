@@ -300,6 +300,7 @@ bool buildReadingJson(String& out) {
   doc["mode"]                    = String(mode);
   doc["modeName"]                = modeName(mode);
   doc["rawResponse"]             = rawBuf;    // pre-tokenize snapshot
+  doc["linkOk"]                  = true;
 
   out = "";
   serializeJson(doc, out);
@@ -459,19 +460,24 @@ void loop() {
     lastPoll = millis();
 
     String body;
-    if (buildReadingJson(body)) {
-      LOG(F("JSON: ")); LOGLN(body);
-      int pending = postReading(body);
+    // Post every cycle, success or not. A full reading (linkOk:true) or a
+    // bare heartbeat (linkOk:false) when QPIGS failed - either way the
+    // backend hears from us, so "device offline" and "device up but can't
+    // reach the inverter" no longer look identical from the app's side.
+    if (!buildReadingJson(body)) {
+      body = "{\"linkOk\":false}";
+    }
+    LOG(F("JSON: ")); LOGLN(body);
+    int pending = postReading(body);
 
-      // Drain queued control commands. runNextCommand() returns false
-      // once the queue is empty; the guard caps work per cycle so we
-      // always get back to posting fresh readings promptly.
-      if (pending > 0) {
-        int guard = 0;
-        while (guard < 8 && runNextCommand()) {
-          guard++;
-          yield();
-        }
+    // Drain queued control commands. runNextCommand() returns false
+    // once the queue is empty; the guard caps work per cycle so we
+    // always get back to posting fresh readings promptly.
+    if (pending > 0) {
+      int guard = 0;
+      while (guard < 8 && runNextCommand()) {
+        guard++;
+        yield();
       }
     }
   }
